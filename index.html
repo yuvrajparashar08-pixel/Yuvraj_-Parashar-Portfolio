@@ -1,0 +1,2233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Yuvraj Parashar // 3D Spatial Portfolio</title>
+
+  <!-- Google Fonts: Space Grotesk, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Three.js r128 via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    :root {
+      --bg-void: #09090B;
+      --surface-carbon: #141417;
+      --surface-glass: rgba(20, 20, 23, 0.78);
+      --border-slate: #27272A;
+      --text-muted: #A1A1AA;
+      --text-primary: #F4F4F5;
+      --accent-crimson: #EF233C;
+      --accent-scarlet: #9B111E;
+      --font-display: 'Space Grotesk', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg-void);
+      color: var(--text-primary);
+      font-family: var(--font-body);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+    }
+
+    /* WebGL Canvas Container */
+    #webgl-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background: var(--bg-void);
+    }
+
+    #webgl-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Subtle Film Grain & Vignette Overlay */
+    .vignette-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 48%, rgba(9, 9, 11, 0.72) 100%);
+    }
+
+    /* Custom Electric Crimson Cursor */
+    .cursor-glow {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle, rgba(239, 35, 60, 0.34) 0%, rgba(155, 17, 30, 0.12) 45%, transparent 72%);
+      border: 1px solid rgba(239, 35, 60, 0.45);
+      transition: width 0.22s ease, height 0.22s ease, border-color 0.22s ease, background 0.22s ease, opacity 0.22s ease;
+      mix-blend-mode: screen;
+    }
+
+    .cursor-dot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent-crimson);
+      box-shadow: 0 0 12px var(--accent-crimson);
+      pointer-events: none;
+      z-index: 10000;
+      transform: translate(-50%, -50%);
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .cursor-glow.active {
+      width: 68px;
+      height: 68px;
+      border-color: rgba(239, 35, 60, 0.85);
+      background: radial-gradient(circle, rgba(239, 35, 60, 0.48) 0%, rgba(155, 17, 30, 0.18) 50%, transparent 75%);
+    }
+
+    @media (hover: none), (pointer: coarse) {
+      .cursor-glow, .cursor-dot {
+        display: none !important;
+      }
+    }
+
+    /* Top Minimal HUD Bar */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 18px 28px;
+      background: linear-gradient(180deg, rgba(9, 9, 11, 0.88) 0%, rgba(9, 9, 11, 0) 100%);
+      pointer-events: none;
+    }
+
+    .hud-top > * {
+      pointer-events: auto;
+    }
+
+    .brand-mark {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+      cursor: pointer;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(20, 20, 23, 0.65);
+      border: 1px solid var(--border-slate);
+      backdrop-filter: blur(12px);
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .brand-mark:hover {
+      border-color: var(--accent-crimson);
+      transform: translateY(-1px);
+    }
+
+    .brand-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-crimson);
+      box-shadow: 0 0 10px var(--accent-crimson);
+      animation: pulseDot 2.2s infinite ease-in-out;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.8); }
+    }
+
+    .sector-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(20, 20, 23, 0.75);
+      border: 1px solid var(--border-slate);
+      backdrop-filter: blur(14px);
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.12em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      transition: border-color 0.3s ease;
+    }
+
+    .sector-pill strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .sector-pill .accent-tag {
+      color: var(--accent-crimson);
+      font-weight: 600;
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .hud-btn {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      background: rgba(20, 20, 23, 0.72);
+      border: 1px solid var(--border-slate);
+      backdrop-filter: blur(12px);
+      padding: 9px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--accent-crimson);
+      background: rgba(239, 35, 60, 0.12);
+      color: #fff;
+    }
+
+    .hud-btn.primary {
+      background: var(--accent-crimson);
+      border-color: var(--accent-crimson);
+      color: #fff;
+      box-shadow: 0 0 20px rgba(239, 35, 60, 0.28);
+    }
+
+    .hud-btn.primary:hover {
+      background: var(--accent-scarlet);
+      border-color: var(--accent-crimson);
+      box-shadow: 0 0 26px rgba(239, 35, 60, 0.45);
+    }
+
+    /* Entry Gate Hero Overlay (at scroll 0%) */
+    #entry-gate {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      pointer-events: none;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .gate-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--accent-crimson);
+      margin-bottom: 14px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: rgba(239, 35, 60, 0.08);
+      border: 1px solid rgba(239, 35, 60, 0.28);
+    }
+
+    .gate-title {
+      font-family: var(--font-display);
+      font-size: clamp(2.6rem, 7.2vw, 6.2rem);
+      font-weight: 700;
+      line-height: 0.98;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      text-shadow: 0 12px 48px rgba(0, 0, 0, 0.85);
+      margin-bottom: 18px;
+    }
+
+    .gate-subtitle {
+      font-family: var(--font-body);
+      font-size: clamp(0.95rem, 1.6vw, 1.18rem);
+      font-weight: 400;
+      color: var(--text-muted);
+      max-width: 680px;
+      line-height: 1.6;
+      margin-bottom: 12px;
+    }
+
+    .gate-location {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: #71717A;
+      margin-bottom: 36px;
+    }
+
+    .gate-cta-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      pointer-events: auto;
+    }
+
+    .enter-btn {
+      font-family: var(--font-mono);
+      font-size: 0.76rem;
+      font-weight: 600;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-primary);
+      background: rgba(20, 20, 23, 0.78);
+      border: 1px solid rgba(239, 35, 60, 0.6);
+      padding: 12px 24px;
+      border-radius: 999px;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 0 30px rgba(239, 35, 60, 0.18);
+      transition: all 0.25s ease;
+    }
+
+    .enter-btn:hover {
+      background: var(--accent-crimson);
+      border-color: var(--accent-crimson);
+      box-shadow: 0 0 36px rgba(239, 35, 60, 0.45);
+      transform: translateY(-2px);
+    }
+
+    .scroll-hint {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.2em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      animation: floatHint 2s infinite ease-in-out;
+    }
+
+    @keyframes floatHint {
+      0%, 100% { transform: translateY(0); opacity: 0.65; }
+      50% { transform: translateY(6px); opacity: 1; }
+    }
+
+    /* End-of-Tunnel Finale Overlay ("The Horizon / Signal Terminal") */
+    #horizon-terminal {
+      position: fixed;
+      inset: 0;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.96) translateY(18px);
+      transition: opacity 0.45s ease, transform 0.45s ease;
+    }
+
+    #horizon-terminal.visible {
+      pointer-events: auto;
+    }
+
+    .horizon-card {
+      width: 100%;
+      max-width: 780px;
+      background: rgba(20, 20, 23, 0.9);
+      border: 1px solid rgba(239, 35, 60, 0.55);
+      border-radius: 20px;
+      padding: 40px 36px;
+      text-align: center;
+      backdrop-filter: blur(18px);
+      box-shadow:
+        0 30px 90px rgba(0, 0, 0, 0.85),
+        0 0 60px rgba(239, 35, 60, 0.16),
+        inset 0 1px 0 rgba(244, 244, 245, 0.08);
+      position: relative;
+      overflow: hidden;
+      user-select: text;
+    }
+
+    .horizon-card::before {
+      content: '';
+      position: absolute;
+      top: -120px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 480px;
+      height: 240px;
+      background: radial-gradient(circle, rgba(239, 35, 60, 0.24) 0%, rgba(155, 17, 30, 0.06) 50%, transparent 72%);
+      pointer-events: none;
+    }
+
+    .horizon-kicker {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--accent-crimson);
+      margin-bottom: 18px;
+      position: relative;
+    }
+
+    .horizon-quote {
+      font-family: var(--font-display);
+      font-size: clamp(1.35rem, 2.8vw, 2.1rem);
+      font-weight: 700;
+      line-height: 1.28;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      margin-bottom: 12px;
+      position: relative;
+    }
+
+    .horizon-subquote {
+      font-family: var(--font-display);
+      font-size: clamp(1.05rem, 2vw, 1.4rem);
+      font-weight: 500;
+      line-height: 1.4;
+      color: var(--text-muted);
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    .availability-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 8px 16px;
+      border-radius: 999px;
+      background: rgba(9, 9, 11, 0.78);
+      border: 1px solid var(--border-slate);
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.12em;
+      color: var(--text-primary);
+      margin-bottom: 28px;
+      position: relative;
+    }
+
+    .availability-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--accent-crimson);
+      box-shadow: 0 0 12px var(--accent-crimson);
+      animation: pulseDot 1.8s infinite ease-in-out;
+    }
+
+    .horizon-deck {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+      position: relative;
+    }
+
+    .deck-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 16px;
+      border-radius: 12px;
+      background: rgba(9, 9, 11, 0.78);
+      border: 1px solid var(--border-slate);
+      text-decoration: none;
+      color: var(--text-primary);
+      transition: border-color 0.2s ease, transform 0.2s ease, background 0.2s ease;
+    }
+
+    .deck-item:hover {
+      border-color: var(--accent-crimson);
+      background: rgba(239, 35, 60, 0.08);
+      transform: translateY(-2px);
+    }
+
+    .deck-info {
+      text-align: left;
+      min-width: 0;
+    }
+
+    .deck-label {
+      font-family: var(--font-mono);
+      font-size: 0.62rem;
+      letter-spacing: 0.14em;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .deck-value {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .copy-pill {
+      font-family: var(--font-mono);
+      font-size: 0.64rem;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      padding: 6px 10px;
+      border-radius: 8px;
+      background: rgba(239, 35, 60, 0.14);
+      border: 1px solid rgba(239, 35, 60, 0.45);
+      color: var(--text-primary);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .copy-pill:hover,
+    .copy-pill.copied {
+      background: var(--accent-crimson);
+      border-color: var(--accent-crimson);
+      color: #fff;
+    }
+
+    .horizon-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      padding-top: 20px;
+      border-top: 1px solid var(--border-slate);
+      position: relative;
+    }
+
+    @media (max-width: 640px) {
+      .horizon-card {
+        padding: 26px 18px;
+      }
+      .availability-badge {
+        font-size: 0.62rem;
+        padding: 7px 12px;
+      }
+    }
+
+    /* Right-Side Waypoint Rail */
+    .waypoint-rail {
+      position: fixed;
+      right: 24px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 20;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+    }
+
+    .depth-readout {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--accent-crimson);
+      letter-spacing: 0.12em;
+      margin-bottom: 6px;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(20, 20, 23, 0.75);
+      border: 1px solid var(--border-slate);
+    }
+
+    .waypoint-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      padding: 4px 0;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      letter-spacing: 0.1em;
+      transition: all 0.2s ease;
+    }
+
+    .waypoint-label {
+      opacity: 0;
+      transform: translateX(6px);
+      transition: all 0.2s ease;
+      background: rgba(20, 20, 23, 0.88);
+      border: 1px solid var(--border-slate);
+      padding: 4px 9px;
+      border-radius: 6px;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    .waypoint-item:hover .waypoint-label,
+    .waypoint-item.active .waypoint-label {
+      opacity: 1;
+      transform: translateX(0);
+    }
+
+    .waypoint-item.active .waypoint-label {
+      border-color: rgba(239, 35, 60, 0.55);
+      color: var(--text-primary);
+    }
+
+    .waypoint-node {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--border-slate);
+      border: 1px solid #52525B;
+      transition: all 0.25s ease;
+    }
+
+    .waypoint-item:hover .waypoint-node {
+      border-color: var(--accent-crimson);
+      transform: scale(1.25);
+    }
+
+    .waypoint-item.active .waypoint-node {
+      background: var(--accent-crimson);
+      border-color: #fff;
+      box-shadow: 0 0 14px var(--accent-crimson);
+      transform: scale(1.3);
+    }
+
+    /* Bottom Hover Prompt & Telemetry Bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: 22px;
+      left: 28px;
+      right: 28px;
+      z-index: 18;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      pointer-events: none;
+    }
+
+    .telemetry-box {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: #71717A;
+      letter-spacing: 0.1em;
+      line-height: 1.6;
+      background: rgba(20, 20, 23, 0.65);
+      border: 1px solid var(--border-slate);
+      padding: 8px 12px;
+      border-radius: 8px;
+      backdrop-filter: blur(10px);
+    }
+
+    .telemetry-box span {
+      color: var(--text-muted);
+    }
+
+    #inspect-prompt {
+      position: fixed;
+      bottom: 34px;
+      left: 50%;
+      transform: translateX(-50%) translateY(14px);
+      z-index: 22;
+      opacity: 0;
+      pointer-events: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 20px;
+      border-radius: 999px;
+      background: rgba(20, 20, 23, 0.9);
+      border: 1px solid var(--accent-crimson);
+      box-shadow: 0 0 28px rgba(239, 35, 60, 0.35);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      font-weight: 600;
+      letter-spacing: 0.14em;
+      color: var(--text-primary);
+      text-transform: uppercase;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    #inspect-prompt.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Glassmorphic Modals (Case Study, Full Dossier, Contact) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(9, 9, 11, 0.76);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.28s ease;
+    }
+
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 760px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: rgba(20, 20, 23, 0.92);
+      border: 1px solid var(--border-slate);
+      border-radius: 16px;
+      padding: 32px;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(239, 35, 60, 0.15);
+      transform: translateY(18px) scale(0.98);
+      transition: transform 0.28s ease;
+      position: relative;
+      user-select: text;
+    }
+
+    .modal-backdrop.open .modal-card {
+      transform: translateY(0) scale(1);
+    }
+
+    .modal-card::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .modal-card::-webkit-scrollbar-track {
+      background: var(--bg-void);
+    }
+
+    .modal-card::-webkit-scrollbar-thumb {
+      background: var(--border-slate);
+      border-radius: 999px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--border-slate);
+      margin-bottom: 24px;
+    }
+
+    .modal-sector-meta {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--accent-crimson);
+      margin-bottom: 8px;
+    }
+
+    .modal-title {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2.1rem);
+      font-weight: 700;
+      line-height: 1.15;
+      color: var(--text-primary);
+      margin-bottom: 6px;
+    }
+
+    .modal-subtitle {
+      font-size: 0.95rem;
+      color: var(--text-muted);
+    }
+
+    .close-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border-slate);
+      background: var(--bg-void);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      font-size: 1.1rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s ease;
+    }
+
+    .close-btn:hover {
+      border-color: var(--accent-crimson);
+      color: #fff;
+      background: rgba(239, 35, 60, 0.14);
+    }
+
+    .metric-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .metric-box {
+      background: rgba(9, 9, 11, 0.72);
+      border: 1px solid var(--border-slate);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+
+    .metric-val {
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 4px;
+    }
+
+    .metric-lbl {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .modal-section-title {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.16em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    .modal-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+    }
+
+    .modal-list li {
+      position: relative;
+      padding-left: 18px;
+      font-size: 0.94rem;
+      line-height: 1.65;
+      color: #D4D4D8;
+    }
+
+    .modal-list li::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 10px;
+      width: 6px;
+      height: 6px;
+      border-radius: 2px;
+      background: var(--accent-crimson);
+    }
+
+    .tag-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 26px;
+    }
+
+    .tag-pill {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      color: var(--text-primary);
+      background: rgba(239, 35, 60, 0.1);
+      border: 1px solid rgba(239, 35, 60, 0.3);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .modal-footer {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-slate);
+    }
+
+    .modal-nav-group {
+      display: flex;
+      gap: 10px;
+    }
+
+    /* Full Dossier Grid */
+    .dossier-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+
+    .dossier-item {
+      background: rgba(9, 9, 11, 0.65);
+      border: 1px solid var(--border-slate);
+      border-radius: 12px;
+      padding: 16px 18px;
+      cursor: pointer;
+      transition: border-color 0.2s ease, transform 0.2s ease;
+    }
+
+    .dossier-item:hover {
+      border-color: var(--accent-crimson);
+      transform: translateX(4px);
+    }
+
+    .dossier-item-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 6px;
+    }
+
+    .dossier-item-code {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--accent-crimson);
+      letter-spacing: 0.12em;
+    }
+
+    .dossier-item-title {
+      font-family: var(--font-display);
+      font-size: 1.05rem;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .dossier-item-sub {
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    /* Contact Links */
+    .contact-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .contact-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 16px;
+      border-radius: 12px;
+      background: rgba(9, 9, 11, 0.72);
+      border: 1px solid var(--border-slate);
+    }
+
+    .contact-row a {
+      color: var(--text-primary);
+      text-decoration: none;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      word-break: break-all;
+    }
+
+    .contact-row a:hover {
+      color: var(--accent-crimson);
+    }
+
+    /* Toast Notification */
+    #toast {
+      position: fixed;
+      bottom: 28px;
+      right: 28px;
+      z-index: 100;
+      padding: 12px 18px;
+      border-radius: 10px;
+      background: var(--surface-carbon);
+      border: 1px solid var(--accent-crimson);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.74rem;
+      letter-spacing: 0.08em;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.7);
+      opacity: 0;
+      transform: translateY(12px);
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+
+    #toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Responsive Tweaks */
+    @media (max-width: 768px) {
+      .hud-top {
+        padding: 14px 16px;
+      }
+      .sector-pill {
+        display: none;
+      }
+      .waypoint-rail {
+        right: 12px;
+      }
+      .waypoint-label {
+        display: none;
+      }
+      .hud-bottom {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+      }
+      .telemetry-box {
+        font-size: 0.62rem;
+      }
+      .modal-card {
+        padding: 22px 18px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Spatial Tunnel Container -->
+  <div id="webgl-container"></div>
+  <div class="vignette-overlay"></div>
+
+  <!-- Custom Electric Crimson Cursor -->
+  <div class="cursor-glow" id="cursor-glow"></div>
+  <div class="cursor-dot" id="cursor-dot"></div>
+
+  <!-- Top Minimal HUD Bar -->
+  <header class="hud-top">
+    <div class="brand-mark" id="brand-home" title="Return to Tunnel Entrance">
+      <span class="brand-dot"></span>
+      <span>YUVRAJ PARASHAR // 08</span>
+    </div>
+
+    <div class="sector-pill" id="sector-pill">
+      <span class="accent-tag" id="hud-sector-code">GATE 00</span>
+      <span>—</span>
+      <strong id="hud-sector-name">TUNNEL ENTRANCE</strong>
+    </div>
+
+    <div class="hud-actions">
+      <button class="hud-btn" id="open-dossier-btn">Full Dossier</button>
+      <button class="hud-btn primary" id="open-contact-btn">Contact</button>
+    </div>
+  </header>
+
+  <!-- Entry Gate Hero Overlay (Fades out on scroll) -->
+  <section id="entry-gate">
+    <div class="gate-kicker">SPATIAL PORTFOLIO // ARCHIVE 2026</div>
+    <h1 class="gate-title">YUVRAJ PARASHAR</h1>
+    <p class="gate-subtitle">US Healthcare Recruiter · AI Sourcing &amp; Automation · MBA (HR &amp; Digital Marketing)</p>
+    <div class="gate-location">HYDERABAD, INDIA · 17.4483° N, 78.3915° E</div>
+    <div class="gate-cta-wrap">
+      <button class="enter-btn" id="enter-tunnel-btn">ENTER TUNNEL →</button>
+      <div class="scroll-hint">SCROLL TO ENTER TUNNEL ↓</div>
+    </div>
+  </section>
+
+  <!-- End-of-Tunnel Finale Overlay ("The Horizon / Signal Terminal") -->
+  <section id="horizon-terminal" aria-label="End of Tunnel Contact Terminal">
+    <div class="horizon-card">
+      <div class="horizon-kicker">NODE 09 // THE HORIZON · SIGNAL TERMINAL</div>
+      <h2 class="horizon-quote">Every great system starts as chaos—until someone steps in, maps the signal, and builds the engine.</h2>
+      <p class="horizon-subquote">Let’s turn your next bottleneck into your sharpest competitive edge.</p>
+
+      <div class="availability-badge">
+        <span class="availability-dot"></span>
+        <span>OPEN TO OPS, GROWTH &amp; AI-DRIVEN ROLES — HYDERABAD / PUNE / REMOTE</span>
+      </div>
+
+      <div class="horizon-deck">
+        <div class="deck-item">
+          <a href="mailto:yuvrajparashar08@gmail.com" class="deck-info" style="text-decoration:none;flex:1;">
+            <div class="deck-label">Direct Email</div>
+            <div class="deck-value">yuvrajparashar08@gmail.com</div>
+          </a>
+          <button class="copy-pill" id="horizon-copy-email" type="button">Copy</button>
+        </div>
+
+        <a href="tel:+917067656386" class="deck-item">
+          <div class="deck-info">
+            <div class="deck-label">Direct Phone</div>
+            <div class="deck-value">+91-7067656386</div>
+          </div>
+          <span class="copy-pill">Call ↗</span>
+        </a>
+
+        <a href="https://www.linkedin.com/in/yuvrajparashar08" target="_blank" rel="noopener noreferrer" class="deck-item">
+          <div class="deck-info">
+            <div class="deck-label">LinkedIn Profile</div>
+            <div class="deck-value">/in/yuvrajparashar08</div>
+          </div>
+          <span class="copy-pill">Open ↗</span>
+        </a>
+      </div>
+
+      <div class="horizon-actions">
+        <button class="hud-btn" id="horizon-dossier-btn">Open Full Dossier</button>
+        <button class="hud-btn primary" id="replay-wormhole-btn">Replay Wormhole ↑</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Right-Side 9-Node Waypoint Progress Rail -->
+  <nav class="waypoint-rail" id="waypoint-rail" aria-label="Tunnel Waypoints">
+    <div class="depth-readout" id="depth-readout">00%</div>
+  </nav>
+
+  <!-- Bottom Telemetry HUD -->
+  <div class="hud-bottom">
+    <div class="telemetry-box">
+      NAV: <span>SCROLL / SWIPE / ↑↓ KEYS</span><br />
+      INTERACT: <span>HOVER FRAME TO PULL · CLICK TO INSPECT</span>
+    </div>
+  </div>
+
+  <!-- Center Hover Inspect Prompt -->
+  <div id="inspect-prompt">
+    <span class="brand-dot"></span>
+    <span>CLICK FRAME TO INSPECT DOSSIER</span>
+  </div>
+
+  <!-- Sector Case Study Modal -->
+  <div class="modal-backdrop" id="sector-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-sector-meta" id="m-meta">SECTOR 01 // CATEGORY</div>
+          <h2 class="modal-title" id="m-title">Sector Title</h2>
+          <div class="modal-subtitle" id="m-subtitle">Sector Subtitle</div>
+        </div>
+        <button class="close-btn" id="close-sector-modal" aria-label="Close sector details">✕</button>
+      </div>
+
+      <div class="metric-strip" id="m-metrics"></div>
+
+      <div class="modal-section-title">KEY HIGHLIGHTS &amp; IMPACT</div>
+      <ul class="modal-list" id="m-highlights"></ul>
+
+      <div class="modal-section-title">TOOLS, SKILLS &amp; DOMAIN</div>
+      <div class="tag-row" id="m-tags"></div>
+
+      <div class="modal-footer">
+        <div class="modal-nav-group">
+          <button class="hud-btn" id="prev-sector-btn">← Prev Sector</button>
+          <button class="hud-btn" id="next-sector-btn">Next Sector →</button>
+        </div>
+        <button class="hud-btn primary" id="modal-contact-btn">Connect With Yuvraj</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Full Dossier Overview Modal -->
+  <div class="modal-backdrop" id="dossier-modal" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <div class="modal-sector-meta">COMPLETE PROFILE // 08 SECTORS</div>
+          <h2 class="modal-title">Yuvraj Parashar — Full Dossier</h2>
+          <div class="modal-subtitle">US Healthcare Recruiter · AI Sourcing &amp; Automation · MBA (HR &amp; Digital Marketing)</div>
+        </div>
+        <button class="close-btn" id="close-dossier-modal" aria-label="Close dossier">✕</button>
+      </div>
+
+      <div class="dossier-grid" id="dossier-list"></div>
+
+      <div class="modal-footer">
+        <span style="font-family:var(--font-mono);font-size:0.72rem;color:var(--text-muted);">CLICK ANY SECTOR TO FLY DIRECTLY TO ITS 3D FRAME</span>
+        <button class="hud-btn primary" id="dossier-contact-btn">Contact Details</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Contact Modal -->
+  <div class="modal-backdrop" id="contact-modal" role="dialog" aria-modal="true">
+    <div class="modal-card" style="max-width:560px;">
+      <div class="modal-header">
+        <div>
+          <div class="modal-sector-meta">DIRECT TRANSMISSION // HYDERABAD, INDIA</div>
+          <h2 class="modal-title">Connect With Yuvraj</h2>
+          <div class="modal-subtitle">Open to US Healthcare Staffing, AI Talent Automation, HR Ops &amp; Digital Marketing roles.</div>
+        </div>
+        <button class="close-btn" id="close-contact-modal" aria-label="Close contact">✕</button>
+      </div>
+
+      <div class="contact-grid">
+        <div class="contact-row">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-muted);margin-bottom:4px;">EMAIL</div>
+            <a href="mailto:yuvrajparashar08@gmail.com">yuvrajparashar08@gmail.com</a>
+          </div>
+          <button class="hud-btn" onclick="copyText('yuvrajparashar08@gmail.com', 'Email copied')">Copy</button>
+        </div>
+
+        <div class="contact-row">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-muted);margin-bottom:4px;">PHONE</div>
+            <a href="tel:+917067656386">+91-7067656386</a>
+          </div>
+          <button class="hud-btn" onclick="copyText('+91-7067656386', 'Phone copied')">Copy</button>
+        </div>
+
+        <div class="contact-row">
+          <div>
+            <div style="font-family:var(--font-mono);font-size:0.65rem;color:var(--text-muted);margin-bottom:4px;">LINKEDIN</div>
+            <a href="https://www.linkedin.com/in/yuvrajparashar08" target="_blank" rel="noopener noreferrer">linkedin.com/in/yuvrajparashar08</a>
+          </div>
+          <a class="hud-btn primary" href="https://www.linkedin.com/in/yuvrajparashar08" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Open ↗</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast">COPIED TO CLIPBOARD</div>
+
+  <script>
+    /* ============================================================================
+       1. PORTFOLIO DATA — ALL 8 TUNNEL SECTORS
+    ============================================================================ */
+    const SECTORS = [
+      {
+        id: 0,
+        code: 'SECTOR 01',
+        shortName: 'AI PAY ENGINE',
+        category: 'FEATURED AI BUILD',
+        title: 'Live GSA Pay Package, Margin & Compliance Engine',
+        subtitle: 'US Travel Healthcare Staffing Web App',
+        metricHighlight: '$29/HR CA · 100% COMPLIANCE',
+        accentHex: '#EF233C',
+        metrics: [
+          { value: 'GSA + CA', label: 'Compliance Rules' },
+          { value: '$29 / $18', label: 'Taxable Floors' },
+          { value: 'Live App', label: 'Featured Build' }
+        ],
+        highlights: [
+          'Built an interactive pay-package and compliance calculator tailored for US travel nursing and allied health staffing.',
+          'Automates VMS fee deductions, California minimum taxable hourly rules ($29/hr CA / $18/hr W2 floor), and overtime multipliers.',
+          'Handles local radius pay logic, gross pay rounding, and real-time recruiter margin visibility.'
+        ],
+        tags: ['Web App', 'US Healthcare Staffing', 'Compliance Logic', 'Margin Engine', 'Featured LinkedIn Build']
+      },
+      {
+        id: 1,
+        code: 'SECTOR 02',
+        shortName: 'AI SOURCING GEN',
+        category: 'FEATURED AI BUILD',
+        title: 'AI Sourcing & Outreach Generator',
+        subtitle: 'Automated Multi-Sector Talent Pipeline',
+        metricHighlight: 'MAKE.COM · GEMINI API',
+        accentHex: '#FF2A4B',
+        metrics: [
+          { value: '3 Sectors', label: 'Healthcare · IT · Non-IT' },
+          { value: '4 Outputs', label: 'Boolean · X-Ray · Msg · Card' },
+          { value: 'End-to-End', label: 'Workflow Automation' }
+        ],
+        highlights: [
+          'End-to-end recruitment automation built with Google Sheets, Make.com, and the Gemini API.',
+          'Generates precision Boolean search strings and Google X-Ray strings directly from job descriptions.',
+          'Automatically drafts tailored candidate outreach messages and structured screening scorecards across Healthcare, IT, and Non-IT roles.'
+        ],
+        tags: ['Make.com', 'Gemini API', 'Google Sheets', 'Boolean & X-Ray', 'Featured LinkedIn Build']
+      },
+      {
+        id: 2,
+        code: 'SECTOR 03',
+        shortName: 'APTIVA CORP',
+        category: 'EXPERIENCE',
+        title: 'Aptiva Corp — US Healthcare Recruiter',
+        subtitle: 'Aug 2026 – Present | Hyderabad, Telangana',
+        metricHighlight: '3 SUBMISSIONS · MONTH 1',
+        accentHex: '#EF233C',
+        metrics: [
+          { value: 'Aug 2026–', label: 'Current Role' },
+          { value: '3 Subs', label: 'First Active Month' },
+          { value: 'RN / Allied', label: 'US Healthcare Focus' }
+        ],
+        highlights: [
+          'Source and engage Registered Nurses (RNs) and Allied Health professionals across LinkedIn, Monster, Vivian, and ExcelHire/Ceipal ATS.',
+          'Conduct targeted Boolean and AI-assisted sourcing to build high-intent clinical talent pipelines.',
+          'Structure compliant travel and local pay packages; achieved 3 candidate submissions within the first active month.'
+        ],
+        tags: ['US Healthcare Staffing', 'Boolean Search', 'ATS (ExcelHire/Ceipal)', 'Pay Packages']
+      },
+      {
+        id: 3,
+        code: 'SECTOR 04',
+        shortName: 'ZYNTIQ HR',
+        category: 'EXPERIENCE & LEADERSHIP',
+        title: 'Zyntiq — HR Intern → Team Leader',
+        subtitle: 'Mar 2026 – Aug 2026 | Haryana (Remote/MBA)',
+        metricHighlight: 'PROMOTED TO TEAM LEADER',
+        accentHex: '#D91E36',
+        metrics: [
+          { value: '6 Months', label: 'Mar – Aug 2026' },
+          { value: 'Promoted', label: 'Team Leader (Jun–Aug)' },
+          { value: 'Full-Cycle', label: 'Talent Acquisition' }
+        ],
+        highlights: [
+          'Executed full-cycle talent acquisition including candidate sourcing, resume screening, initial HR interviews, and pipeline trackers.',
+          'Significantly reduced candidate dropouts through structured follow-up cadences and engagement workflows.',
+          'Earned promotion to Team Leader of Recruitment & Hiring (Jun–Aug 2026), guiding hiring coordination and team execution.'
+        ],
+        tags: ['Full-Cycle TA', 'Team Leadership', 'Screening', 'Pipeline Tracking']
+      },
+      {
+        id: 4,
+        code: 'SECTOR 05',
+        shortName: 'REVENUE OPS',
+        category: 'REVENUE OPS',
+        title: 'Physicians Revenue Group — AR Executive',
+        subtitle: 'Feb 2024 – May 2024 | Bhopal, MP',
+        metricHighlight: 'US HEALTHCARE RCM',
+        accentHex: '#E11D48',
+        metrics: [
+          { value: 'RCM Ops', label: 'US Healthcare Billing' },
+          { value: 'Backlog ↓', label: 'Workflow Tracking' },
+          { value: 'Dashboards', label: 'Claim Status Reports' }
+        ],
+        highlights: [
+          'Managed US healthcare revenue cycle accounts, timely claim follow-ups, and payment reconciliation.',
+          'Reduced pending account backlog by improving workflow tracking and documentation accuracy.',
+          'Coordinated with internal teams to resolve billing discrepancies and maintained detailed claim status reporting dashboards.'
+        ],
+        tags: ['Revenue Cycle (RCM)', 'Claim Reconciliation', 'Dashboards', 'Operations']
+      },
+      {
+        id: 5,
+        code: 'SECTOR 06',
+        shortName: 'FILM & OPS',
+        category: 'FILM & OPERATIONS',
+        title: 'Zeal Z Productions / Abhinaya Manch — Production Coordinator',
+        subtitle: 'Mar 2020 – Aug 2022 | Madhya Pradesh',
+        metricHighlight: '200–400 ARTISTS · KOTA FACTORY S2',
+        accentHex: '#BE123C',
+        metrics: [
+          { value: '200–400', label: 'Artists Managed On-Set' },
+          { value: '2.5 Years', label: 'Live Production Ops' },
+          { value: 'AD Offer', label: 'Mumbai Promotion' }
+        ],
+        highlights: [
+          'Managed 200–400 junior artists on live film and web-series sets, starting on Kota Factory Season 2.',
+          'Handled on-site HRIS, scheduling, logistics, vendor coordination, and high-pressure conflict resolution under tight deadlines.',
+          'Earned an early promotion and an Assistant Director offer in Mumbai for operational leadership.'
+        ],
+        tags: ['Large-Scale Ops (200–400)', 'On-Site HRIS', 'Stakeholder Mgmt', 'Film Production']
+      },
+      {
+        id: 6,
+        code: 'SECTOR 07',
+        shortName: 'GROWTH & ADS',
+        category: 'LIVE PROJECTS & GROWTH',
+        title: 'E-Commerce, Ads & Brand Launches',
+        subtitle: 'Retail & Render · Swadeshi 2.0 (Saaya) · August Bioscience',
+        metricHighlight: '₹66.5K+ VERIFIED REVENUE',
+        accentHex: '#EF233C',
+        metrics: [
+          { value: '₹26,500+', label: 'Retail & Render' },
+          { value: '~₹40,000', label: 'Swadeshi 2.0 – Saaya' },
+          { value: 'Affiliate', label: 'August Bioscience' }
+        ],
+        highlights: [
+          'Retail & Render (Feb–May 2026): Generated ₹26,500+ revenue via Google Ads, GA4, Search Console, SEO, and Meta/LinkedIn campaigns.',
+          'Swadeshi 2.0 – Saaya (Aug–Sep 2025): Launched Kashmiri shawl brand from concept to exhibition, generating ~₹40,000 in sales.',
+          'August Bioscience (Dec 2025–Jan 2026): Executed affiliate and referral marketing campaigns driving targeted lead acquisition.'
+        ],
+        tags: ['Google Ads', 'GA4 & SEO', 'Meta Ads', '₹66.5K+ Revenue']
+      },
+      {
+        id: 7,
+        code: 'SECTOR 08',
+        shortName: 'CREDENTIALS',
+        category: 'CREDENTIALS & IMPACT',
+        title: 'MBA, Certifications & Community',
+        subtitle: 'LPU MBA (7.75 CGPA) · Anthropic AI Fluency · NGO Impact',
+        metricHighlight: '5 CERTS · +30% YOUTH IMPACT',
+        accentHex: '#F43F5E',
+        metrics: [
+          { value: '7.75 CGPA', label: 'MBA (HR & Digital Mktg)' },
+          { value: '5 Certs', label: 'Claude · Google · McKinsey' },
+          { value: '50+ Youth', label: '+30% Financial Literacy' }
+        ],
+        highlights: [
+          'Education: MBA (HR & Digital Marketing) — Lovely Professional University (Aug 2025 – Present, CGPA 7.75); B.Com — Bhopal School of Social Sciences (2022–2025).',
+          'Certifications: Claude Academy (Anthropic) AI Fluency: Framework & Foundations, Google AI-Powered Shopping Ads, McKinsey Forward Program, NISM Financial Markets, HIPAA Compliance Training.',
+          'Community: Ishaan Foundation NGO (English communication for rural/tribal artisans) & Drishtikon Art & Craft (Financial literacy workshops for 50+ youth, +30% score improvement).'
+        ],
+        tags: ['MBA (HR & Digital Marketing)', 'Claude AI Fluency', 'Google Ads', 'McKinsey Forward', 'HIPAA', 'NGO Impact']
+      }
+    ];
+
+    /* ============================================================================
+       2. PROCEDURAL HIGH-DPI CANVAS TEXTURE GENERATOR FOR 3D FRAMES
+    ============================================================================ */
+    function createFrameTexture(sector) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 640;
+      const ctx = canvas.getContext('2d');
+
+      // Base surface (#141417 Carbon Charcoal)
+      ctx.fillStyle = '#141417';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Subtle architectural grid (#27272A)
+      ctx.strokeStyle = 'rgba(39, 39, 42, 0.55)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x <= canvas.width; x += 64) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, canvas.height);
+        ctx.stroke();
+      }
+      for (let y = 0; y <= canvas.height; y += 64) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // Subtle crimson radial glow in top-right corner
+      const grad = ctx.createRadialGradient(900, 90, 20, 900, 90, 480);
+      grad.addColorStop(0, 'rgba(239, 35, 60, 0.24)');
+      grad.addColorStop(1, 'rgba(9, 9, 11, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Outer hairline border
+      ctx.strokeStyle = '#27272A';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 18, canvas.width - 36, canvas.height - 36);
+
+      // Left vertical crimson accent bar
+      ctx.fillStyle = sector.accentHex || '#EF233C';
+      ctx.fillRect(18, 18, 10, canvas.height - 36);
+
+      // Corner tactical reticles
+      ctx.strokeStyle = '#EF233C';
+      ctx.lineWidth = 3;
+      const cLen = 28;
+      // Top-right
+      ctx.beginPath();
+      ctx.moveTo(canvas.width - 18 - cLen, 18);
+      ctx.lineTo(canvas.width - 18, 18);
+      ctx.lineTo(canvas.width - 18, 18 + cLen);
+      ctx.stroke();
+      // Bottom-right
+      ctx.beginPath();
+      ctx.moveTo(canvas.width - 18 - cLen, canvas.height - 18);
+      ctx.lineTo(canvas.width - 18, canvas.height - 18);
+      ctx.lineTo(canvas.width - 18, canvas.height - 18 - cLen);
+      ctx.stroke();
+
+      // Sector number & category badge
+      ctx.font = '600 24px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#EF233C';
+      ctx.fillText(`${sector.code}  //  ${sector.category}`, 66, 92);
+
+      // Subtle divider line
+      ctx.fillStyle = '#27272A';
+      ctx.fillRect(66, 118, canvas.width - 132, 2);
+
+      // Main Title (word wrapped cleanly)
+      ctx.font = '700 54px "Space Grotesk", sans-serif';
+      ctx.fillStyle = '#F4F4F5';
+      const titleLines = wrapText(ctx, sector.title, canvas.width - 140);
+      let yPos = 200;
+      titleLines.slice(0, 3).forEach((line) => {
+        ctx.fillText(line, 66, yPos);
+        yPos += 66;
+      });
+
+      // Subtitle
+      ctx.font = '400 26px "Inter", sans-serif';
+      ctx.fillStyle = '#A1A1AA';
+      const subLines = wrapText(ctx, sector.subtitle, canvas.width - 140);
+      ctx.fillText(subLines[0] || '', 66, yPos + 16);
+
+      // Key Metric Pill at bottom-left
+      const pillY = 485;
+      ctx.fillStyle = 'rgba(239, 35, 60, 0.14)';
+      ctx.fillRect(66, pillY, 540, 62);
+      ctx.strokeStyle = 'rgba(239, 35, 60, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(66, pillY, 540, 62);
+
+      ctx.font = '600 24px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#F4F4F5';
+      ctx.fillText(sector.metricHighlight, 90, pillY + 39);
+
+      // Inspect prompt bottom-right
+      ctx.font = '500 20px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#A1A1AA';
+      ctx.fillText('INSPECT DOSSIER ↗', canvas.width - 285, pillY + 39);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.anisotropy = 8;
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function wrapText(ctx, text, maxWidth) {
+      const words = text.split(' ');
+      const lines = [];
+      let current = '';
+      for (let i = 0; i < words.length; i++) {
+        const test = current ? current + ' ' + words[i] : words[i];
+        if (ctx.measureText(test).width > maxWidth && current) {
+          lines.push(current);
+          current = words[i];
+        } else {
+          current = test;
+        }
+      }
+      if (current) lines.push(current);
+      return lines;
+    }
+
+    /* ============================================================================
+       3. THREE.JS SPATIAL "WORMHOLE" ENGINE
+    ============================================================================ */
+    let scene, camera, renderer, spline;
+    let frameObjects = [];
+    let hoverLight, ambientLight, camLight;
+    let particlesMesh;
+    let portalGroup, portalLight;
+
+    const TUNNEL_RADIUS = 11.5;
+    let targetProgress = 0;
+    let currentProgress = 0;
+    let mouseNorm = { x: 0, y: 0 };
+    let smoothMouse = { x: 0, y: 0 };
+
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2(-99, -99);
+    let hoveredFrame = null;
+    let activeSectorIndex = -1;
+    let modalOpen = false;
+
+    function initThree() {
+      const container = document.getElementById('webgl-container');
+
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x09090b);
+      scene.fog = new THREE.FogExp2(0x09090b, 0.0155);
+
+      camera = new THREE.PerspectiveCamera(62, window.innerWidth / window.innerHeight, 0.1, 240);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      container.appendChild(renderer.domElement);
+
+      // Lighting
+      ambientLight = new THREE.AmbientLight(0xf4f4f5, 0.35);
+      scene.add(ambientLight);
+
+      camLight = new THREE.PointLight(0xef233c, 1.1, 46, 1.8);
+      scene.add(camLight);
+
+      // Dynamic corridor illumination light triggered on hover
+      hoverLight = new THREE.PointLight(0xef233c, 0, 58, 1.5);
+      scene.add(hoverLight);
+
+      // Build winding CatmullRomCurve3 spline
+      const curvePoints = [
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(0, 0, -45),
+        new THREE.Vector3(14, 6, -95),
+        new THREE.Vector3(-12, 12, -150),
+        new THREE.Vector3(-22, -4, -210),
+        new THREE.Vector3(16, -10, -270),
+        new THREE.Vector3(24, 8, -330),
+        new THREE.Vector3(-10, 14, -390),
+        new THREE.Vector3(-18, -6, -450),
+        new THREE.Vector3(8, 0, -515),
+        new THREE.Vector3(0, 0, -575)
+      ];
+      spline = new THREE.CatmullRomCurve3(curvePoints);
+
+      // 1. Architectural Wireframe Tunnel (#27272A Graphite Slate)
+      const tubeGeo = new THREE.TubeGeometry(spline, 260, TUNNEL_RADIUS, 20, false);
+      const wireMat = new THREE.MeshStandardMaterial({
+        color: 0x27272a,
+        emissive: 0x141417,
+        wireframe: true,
+        roughness: 0.7,
+        metalness: 0.4
+      });
+      const tunnelWire = new THREE.Mesh(tubeGeo, wireMat);
+      scene.add(tunnelWire);
+
+      // Inner dark solid shell for depth contrast
+      const shellMat = new THREE.MeshStandardMaterial({
+        color: 0x09090b,
+        side: THREE.BackSide,
+        roughness: 0.9,
+        metalness: 0.1
+      });
+      const tunnelShell = new THREE.Mesh(
+        new THREE.TubeGeometry(spline, 140, TUNNEL_RADIUS + 0.35, 16, false),
+        shellMat
+      );
+      scene.add(tunnelShell);
+
+      // 2. Glowing Crimson & Scarlet Structural Rings along the spline
+      const ringCount = 42;
+      const ringGeo = new THREE.TorusGeometry(TUNNEL_RADIUS - 0.15, 0.085, 8, 48);
+      for (let i = 1; i < ringCount; i++) {
+        const t = i / ringCount;
+        const pos = spline.getPointAt(t);
+        const tangent = spline.getTangentAt(t).normalize();
+
+        const isCrimson = i % 3 === 0;
+        const ringMat = new THREE.MeshBasicMaterial({
+          color: isCrimson ? 0xef233c : 0x9b111e,
+          transparent: true,
+          opacity: isCrimson ? 0.65 : 0.35
+        });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.position.copy(pos);
+        ring.lookAt(pos.clone().add(tangent));
+        scene.add(ring);
+      }
+
+      // 3. Floating Dust / Data Particles
+      const particleCount = 1100;
+      const pPositions = new Float32Array(particleCount * 3);
+      for (let i = 0; i < particleCount; i++) {
+        const t = Math.random();
+        const center = spline.getPointAt(t);
+        const angle = Math.random() * Math.PI * 2;
+        const radius = 2.2 + Math.random() * (TUNNEL_RADIUS - 2.8);
+        pPositions[i * 3] = center.x + Math.cos(angle) * radius;
+        pPositions[i * 3 + 1] = center.y + Math.sin(angle) * radius;
+        pPositions[i * 3 + 2] = center.z + (Math.random() - 0.5) * 6;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPositions, 3));
+      const pMat = new THREE.PointsMaterial({
+        color: 0xef233c,
+        size: 0.14,
+        transparent: true,
+        opacity: 0.55
+      });
+      particlesMesh = new THREE.Points(pGeo, pMat);
+      scene.add(particlesMesh);
+
+      // 4. Create 8 Glowing 3D Project & Experience Frames
+      const frameGeo = new THREE.PlaneGeometry(7.2, 4.5);
+      const borderGeo = new THREE.EdgesGeometry(new THREE.BoxGeometry(7.35, 4.65, 0.14));
+
+      SECTORS.forEach((sector, index) => {
+        const t = 0.10 + (index / (SECTORS.length - 1)) * 0.74;
+        const center = spline.getPointAt(t);
+        const tangent = spline.getTangentAt(t).normalize();
+        const up = new THREE.Vector3(0, 1, 0);
+        const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+        const realUp = new THREE.Vector3().crossVectors(right, tangent).normalize();
+
+        // Alternate left and right walls
+        const side = index % 2 === 0 ? -1 : 1;
+        const wallOffset = TUNNEL_RADIUS - 4.1;
+        const basePos = center
+          .clone()
+          .addScaledVector(right, side * wallOffset)
+          .addScaledVector(realUp, (index % 3 - 1) * 0.8);
+
+        const group = new THREE.Group();
+        group.position.copy(basePos);
+
+        // Orient slightly inward toward the tunnel axis
+        const lookTarget = center.clone().addScaledVector(tangent, -12);
+        group.lookAt(lookTarget);
+
+        // Front canvas-textured plane
+        const tex = createFrameTexture(sector);
+        const planeMat = new THREE.MeshBasicMaterial({
+          map: tex,
+          side: THREE.DoubleSide
+        });
+        const planeMesh = new THREE.Mesh(frameGeo, planeMat);
+        planeMesh.userData = { sectorIndex: index };
+        group.add(planeMesh);
+
+        // Glowing crimson border wireframe
+        const borderMat = new THREE.LineBasicMaterial({
+          color: new THREE.Color(sector.accentHex),
+          transparent: true,
+          opacity: 0.85
+        });
+        const borderLines = new THREE.LineSegments(borderGeo, borderMat);
+        group.add(borderLines);
+
+        scene.add(group);
+
+        frameObjects.push({
+          group,
+          hitMesh: planeMesh,
+          borderMat,
+          sector,
+          t,
+          basePos: basePos.clone(),
+          baseQuat: group.quaternion.clone(),
+          centerPos: center.clone(),
+          hoverAmount: 0
+        });
+      });
+
+      // 5. End-of-Tunnel Glowing Crimson Portal Ring & Light Burst
+      const portalPos = spline.getPointAt(0.99);
+      const portalTangent = spline.getTangentAt(0.99).normalize();
+      portalGroup = new THREE.Group();
+      portalGroup.position.copy(portalPos);
+      portalGroup.lookAt(portalPos.clone().sub(portalTangent));
+
+      const outerPortalGeo = new THREE.TorusGeometry(6.8, 0.22, 16, 72);
+      const outerPortalMat = new THREE.MeshBasicMaterial({
+        color: 0xef233c,
+        transparent: true,
+        opacity: 0.92
+      });
+      portalGroup.add(new THREE.Mesh(outerPortalGeo, outerPortalMat));
+
+      const innerPortalGeo = new THREE.TorusGeometry(4.9, 0.1, 12, 64);
+      const innerPortalMat = new THREE.MeshBasicMaterial({
+        color: 0x9b111e,
+        transparent: true,
+        opacity: 0.75
+      });
+      portalGroup.add(new THREE.Mesh(innerPortalGeo, innerPortalMat));
+
+      const coreDiscGeo = new THREE.CircleGeometry(4.6, 48);
+      const coreDiscMat = new THREE.MeshBasicMaterial({
+        color: 0xef233c,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide
+      });
+      portalGroup.add(new THREE.Mesh(coreDiscGeo, coreDiscMat));
+
+      scene.add(portalGroup);
+
+      portalLight = new THREE.PointLight(0xef233c, 3.6, 85, 1.4);
+      portalLight.position.copy(portalPos);
+      scene.add(portalLight);
+
+      window.addEventListener('resize', onWindowResize);
+    }
+
+    function onWindowResize() {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+
+    /* ============================================================================
+       4. ANIMATION LOOP (60FPS DAMPED FLIGHT + HOVER PULL + CORRIDOR GLOW)
+    ============================================================================ */
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      // Smoothly damp scroll progress along spline
+      currentProgress += (targetProgress - currentProgress) * 0.065;
+      currentProgress = Math.max(0, Math.min(0.968, currentProgress));
+
+      // Smooth mouse parallax
+      smoothMouse.x += (mouseNorm.x - smoothMouse.x) * 0.06;
+      smoothMouse.y += (mouseNorm.y - smoothMouse.y) * 0.06;
+
+      // Update camera position & look-ahead along spline
+      const camPos = spline.getPointAt(currentProgress);
+      const lookT = Math.min(0.995, currentProgress + 0.032);
+      const lookPos = spline.getPointAt(lookT);
+
+      camera.position.copy(camPos);
+      camera.position.x += smoothMouse.x * 1.15;
+      camera.position.y += smoothMouse.y * 0.85;
+      camera.lookAt(lookPos);
+
+      // Move camera light with user
+      camLight.position.copy(camera.position);
+
+      // Gentle particle shimmer
+      if (particlesMesh) {
+        particlesMesh.rotation.z = Math.sin(elapsed * 0.12) * 0.04;
+      }
+
+      // Animate End-of-Tunnel Portal Ring
+      if (portalGroup) {
+        portalGroup.rotation.z = elapsed * 0.25;
+        const pulse = 1 + Math.sin(elapsed * 2.2) * 0.04;
+        portalGroup.scale.set(pulse, pulse, 1);
+      }
+
+      // Raycast for 3D frame hover (only when no modal is open and not at Horizon Terminal)
+      if (!modalOpen && currentProgress < 0.88) {
+        raycaster.setFromCamera(pointer, camera);
+        const hitMeshes = frameObjects.map((f) => f.hitMesh);
+        const intersects = raycaster.intersectObjects(hitMeshes, false);
+
+        if (intersects.length > 0 && intersects[0].distance < 55) {
+          const idx = intersects[0].object.userData.sectorIndex;
+          hoveredFrame = frameObjects[idx];
+        } else {
+          hoveredFrame = null;
+        }
+      } else {
+        hoveredFrame = null;
+      }
+
+      // Update 3D frame hover pull & corridor illumination
+      const inspectPrompt = document.getElementById('inspect-prompt');
+      const cursorGlow = document.getElementById('cursor-glow');
+
+      if (hoveredFrame) {
+        inspectPrompt.classList.add('visible');
+        cursorGlow.classList.add('active');
+        document.body.style.cursor = 'pointer';
+
+        hoverLight.color.set(hoveredFrame.sector.accentHex);
+        hoverLight.position.lerp(hoveredFrame.group.position, 0.12);
+        hoverLight.intensity += (4.2 - hoverLight.intensity) * 0.1;
+      } else {
+        inspectPrompt.classList.remove('visible');
+        document.body.style.cursor = 'default';
+        hoverLight.intensity += (0 - hoverLight.intensity) * 0.08;
+      }
+
+      frameObjects.forEach((f, idx) => {
+        const isHovered = hoveredFrame === f;
+        f.hoverAmount += ((isHovered ? 1 : 0) - f.hoverAmount) * 0.09;
+
+        // Subtle idle float
+        const floatY = Math.sin(elapsed * 1.4 + idx * 1.1) * 0.18;
+        const idlePos = f.basePos.clone();
+        idlePos.y += floatY;
+
+        // Target center-of-tunnel pull position when hovered
+        const pullPos = f.centerPos.clone();
+        const toCam = camera.position.clone().sub(pullPos).normalize();
+        pullPos.addScaledVector(toCam, 3.2);
+
+        f.group.position.lerpVectors(idlePos, pullPos, f.hoverAmount);
+
+        // Smoothly orient toward camera when hovered
+        if (f.hoverAmount > 0.01) {
+          const dummy = new THREE.Object3D();
+          dummy.position.copy(f.group.position);
+          dummy.lookAt(camera.position);
+          f.group.quaternion.slerpQuaternions(f.baseQuat, dummy.quaternion, f.hoverAmount);
+        } else {
+          f.group.quaternion.copy(f.baseQuat);
+        }
+
+        // Scale up slightly on hover
+        const s = 1 + f.hoverAmount * 0.12;
+        f.group.scale.set(s, s, s);
+      });
+
+      // Update Entry Gate Fade & HUD Waypoints
+      updateHUD();
+
+      renderer.render(scene, camera);
+    }
+
+    /* ============================================================================
+       5. HUD, WAYPOINT RAIL & MODALS
+    ============================================================================ */
+    function buildHUD() {
+      const rail = document.getElementById('waypoint-rail');
+      const dossierList = document.getElementById('dossier-list');
+
+      SECTORS.forEach((sec, idx) => {
+        // Right-side Waypoint Button
+        const btn = document.createElement('button');
+        btn.className = 'waypoint-item';
+        btn.dataset.index = idx;
+        btn.innerHTML = `
+          <span class="waypoint-label">${sec.code} · ${sec.shortName}</span>
+          <span class="waypoint-node"></span>
+        `;
+        btn.addEventListener('click', () => flyToSector(idx));
+        rail.appendChild(btn);
+
+        // Full Dossier List Item
+        const item = document.createElement('div');
+        item.className = 'dossier-item';
+        item.innerHTML = `
+          <div class="dossier-item-top">
+            <span class="dossier-item-code">${sec.code} // ${sec.category}</span>
+            <span style="font-family:var(--font-mono);font-size:0.68rem;color:var(--text-muted);">FLY TO ↗</span>
+          </div>
+          <div class="dossier-item-title">${sec.title}</div>
+          <div class="dossier-item-sub">${sec.subtitle}</div>
+        `;
+        item.addEventListener('click', () => {
+          closeAllModals();
+          flyToSector(idx);
+          setTimeout(() => openSectorModal(idx), 520);
+        });
+        dossierList.appendChild(item);
+      });
+
+      // Append 9th Waypoint Node: HORIZON / CONTACT
+      const horizonBtn = document.createElement('button');
+      horizonBtn.className = 'waypoint-item';
+      horizonBtn.dataset.index = '8';
+      horizonBtn.innerHTML = `
+        <span class="waypoint-label">NODE 09 · HORIZON / CONTACT</span>
+        <span class="waypoint-node"></span>
+      `;
+      horizonBtn.addEventListener('click', () => {
+        closeAllModals();
+        targetProgress = 0.965;
+      });
+      rail.appendChild(horizonBtn);
+    }
+
+    function flyToSector(idx) {
+      const frame = frameObjects[idx];
+      if (!frame) return;
+      // Position camera slightly before the frame so it's framed cleanly
+      targetProgress = Math.max(0.04, frame.t - 0.048);
+    }
+
+    function updateHUD() {
+      // Fade entry gate out cleanly as user scrolls past 0%
+      const gate = document.getElementById('entry-gate');
+      const gateOpacity = Math.max(0, 1 - currentProgress * 16);
+      gate.style.opacity = gateOpacity.toFixed(3);
+      gate.style.transform = `scale(${1 + currentProgress * 1.4})`;
+      gate.style.pointerEvents = gateOpacity < 0.08 ? 'none' : 'auto';
+
+      // Fade End-of-Tunnel Horizon Terminal in cleanly between 88% and 96%
+      const horizonEl = document.getElementById('horizon-terminal');
+      const horizonAlpha = Math.max(0, Math.min(1, (currentProgress - 0.875) / 0.075));
+      horizonEl.style.opacity = horizonAlpha.toFixed(3);
+      horizonEl.style.transform = `scale(${0.96 + horizonAlpha * 0.04}) translateY(${(1 - horizonAlpha) * 18}px)`;
+      horizonEl.classList.toggle('visible', horizonAlpha > 0.35 && !modalOpen);
+
+      // Depth percentage (00% to 100%)
+      const pct = Math.min(100, Math.round((currentProgress / 0.96) * 100));
+      document.getElementById('depth-readout').textContent = `${String(pct).padStart(2, '0')}%`;
+
+      // Determine nearest sector (0–7) or Horizon (8)
+      let nearestIdx = -1;
+      if (currentProgress >= 0.87) {
+        nearestIdx = 8;
+      } else {
+        let minDist = 0.085;
+        frameObjects.forEach((f, idx) => {
+          const d = Math.abs(currentProgress + 0.04 - f.t);
+          if (d < minDist) {
+            minDist = d;
+            nearestIdx = idx;
+          }
+        });
+      }
+
+      if (nearestIdx !== activeSectorIndex) {
+        activeSectorIndex = nearestIdx;
+        const codeEl = document.getElementById('hud-sector-code');
+        const nameEl = document.getElementById('hud-sector-name');
+
+        if (nearestIdx === -1) {
+          codeEl.textContent = 'GATE 00';
+          nameEl.textContent = 'TUNNEL ENTRANCE';
+        } else if (nearestIdx === 8) {
+          codeEl.textContent = 'NODE 09';
+          nameEl.textContent = 'HORIZON / CONTACT';
+        } else {
+          codeEl.textContent = SECTORS[nearestIdx].code;
+          nameEl.textContent = SECTORS[nearestIdx].shortName;
+        }
+
+        document.querySelectorAll('.waypoint-item').forEach((el, i) => {
+          el.classList.toggle('active', i === nearestIdx);
+        });
+      }
+    }
+
+    let currentModalSector = 0;
+
+    function openSectorModal(idx) {
+      currentModalSector = idx;
+      const sec = SECTORS[idx];
+      document.getElementById('m-meta').textContent = `${sec.code} // ${sec.category}`;
+      document.getElementById('m-title').textContent = sec.title;
+      document.getElementById('m-subtitle').textContent = sec.subtitle;
+
+      const metricsEl = document.getElementById('m-metrics');
+      metricsEl.innerHTML = sec.metrics
+        .map((m) => `<div class="metric-box"><div class="metric-val">${m.value}</div><div class="metric-lbl">${m.label}</div></div>`)
+        .join('');
+
+      const listEl = document.getElementById('m-highlights');
+      listEl.innerHTML = sec.highlights.map((h) => `<li>${h}</li>`).join('');
+
+      const tagsEl = document.getElementById('m-tags');
+      tagsEl.innerHTML = sec.tags.map((t) => `<span class="tag-pill">${t}</span>`).join('');
+
+      closeAllModals();
+      document.getElementById('sector-modal').classList.add('open');
+      modalOpen = true;
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.remove('open'));
+      modalOpen = false;
+    }
+
+    /* ============================================================================
+       6. INPUT HANDLERS (WHEEL, TOUCH, KEYBOARD, POINTER, CLIPBOARD)
+    ============================================================================ */
+    function setupControls() {
+      // Mouse Wheel
+      window.addEventListener(
+        'wheel',
+        (e) => {
+          if (modalOpen) return;
+          e.preventDefault();
+          targetProgress += e.deltaY * 0.00038;
+          targetProgress = Math.max(0, Math.min(0.968, targetProgress));
+        },
+        { passive: false }
+      );
+
+      // Touch Swipe
+      let touchStartY = 0;
+      window.addEventListener(
+        'touchstart',
+        (e) => {
+          if (modalOpen) return;
+          touchStartY = e.touches[0].clientY;
+        },
+        { passive: true }
+      );
+
+      window.addEventListener(
+        'touchmove',
+        (e) => {
+          if (modalOpen) return;
+          const dy = touchStartY - e.touches[0].clientY;
+          touchStartY = e.touches[0].clientY;
+          targetProgress += dy * 0.00085;
+          targetProgress = Math.max(0, Math.min(0.968, targetProgress));
+        },
+        { passive: true }
+      );
+
+      // Keyboard Up/Down/Escape
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeAllModals();
+          return;
+        }
+        if (modalOpen) return;
+        if (e.key === 'ArrowDown' || e.key === 'PageDown' || e.key === ' ') {
+          targetProgress = Math.min(0.968, targetProgress + 0.055);
+        } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
+          targetProgress = Math.max(0, targetProgress - 0.055);
+        }
+      });
+
+      // Pointer Move (Parallax + Raycaster + Custom Cursor)
+      const cursorGlow = document.getElementById('cursor-glow');
+      const cursorDot = document.getElementById('cursor-dot');
+
+      window.addEventListener('pointermove', (e) => {
+        mouseNorm.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseNorm.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        pointer.x = mouseNorm.x;
+        pointer.y = mouseNorm.y;
+
+        cursorGlow.style.left = `${e.clientX}px`;
+        cursorGlow.style.top = `${e.clientY}px`;
+        cursorDot.style.left = `${e.clientX}px`;
+        cursorDot.style.top = `${e.clientY}px`;
+
+        const overInteractive = e.target.closest('button, a, .brand-mark, .dossier-item');
+        if (overInteractive) {
+          cursorGlow.classList.add('active');
+        } else if (!hoveredFrame) {
+          cursorGlow.classList.remove('active');
+        }
+      });
+
+      // Click on 3D Frame
+      window.addEventListener('click', () => {
+        if (!modalOpen && hoveredFrame) {
+          openSectorModal(hoveredFrame.sector.id);
+        }
+      });
+
+      // HUD & Modal Buttons
+      document.getElementById('brand-home').addEventListener('click', () => {
+        closeAllModals();
+        targetProgress = 0;
+      });
+
+      document.getElementById('enter-tunnel-btn').addEventListener('click', () => {
+        flyToSector(0);
+      });
+
+      document.getElementById('open-dossier-btn').addEventListener('click', () => {
+        closeAllModals();
+        document.getElementById('dossier-modal').classList.add('open');
+        modalOpen = true;
+      });
+
+      document.getElementById('open-contact-btn').addEventListener('click', () => {
+        closeAllModals();
+        targetProgress = 0.965;
+      });
+
+      document.getElementById('horizon-dossier-btn').addEventListener('click', () => {
+        closeAllModals();
+        document.getElementById('dossier-modal').classList.add('open');
+        modalOpen = true;
+      });
+
+      document.getElementById('replay-wormhole-btn').addEventListener('click', () => {
+        closeAllModals();
+        targetProgress = 0;
+      });
+
+      document.getElementById('horizon-copy-email').addEventListener('click', function () {
+        copyText('yuvrajparashar08@gmail.com', 'Email copied');
+        this.textContent = 'COPIED';
+        this.classList.add('copied');
+        setTimeout(() => {
+          this.textContent = 'Copy';
+          this.classList.remove('copied');
+        }, 1800);
+      });
+
+      document.getElementById('modal-contact-btn').addEventListener('click', () => {
+        closeAllModals();
+        document.getElementById('contact-modal').classList.add('open');
+        modalOpen = true;
+      });
+
+      document.getElementById('dossier-contact-btn').addEventListener('click', () => {
+        closeAllModals();
+        document.getElementById('contact-modal').classList.add('open');
+        modalOpen = true;
+      });
+
+      document.getElementById('prev-sector-btn').addEventListener('click', () => {
+        const prev = (currentModalSector - 1 + SECTORS.length) % SECTORS.length;
+        flyToSector(prev);
+        openSectorModal(prev);
+      });
+
+      document.getElementById('next-sector-btn').addEventListener('click', () => {
+        const next = (currentModalSector + 1) % SECTORS.length;
+        flyToSector(next);
+        openSectorModal(next);
+      });
+
+      document.getElementById('close-sector-modal').addEventListener('click', closeAllModals);
+      document.getElementById('close-dossier-modal').addEventListener('click', closeAllModals);
+      document.getElementById('close-contact-modal').addEventListener('click', closeAllModals);
+
+      // Click outside modal card to close
+      document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
+        backdrop.addEventListener('click', (e) => {
+          if (e.target === backdrop) closeAllModals();
+        });
+      });
+    }
+
+    // Safe Clipboard Copy with Toast
+    function copyText(text, message) {
+      const temp = document.createElement('textarea');
+      temp.value = text;
+      temp.style.position = 'fixed';
+      temp.style.opacity = '0';
+      document.body.appendChild(temp);
+      temp.select();
+      try {
+        document.execCommand('copy');
+        showToast(message || 'Copied to clipboard');
+      } catch (err) {
+        showToast('Copy unavailable');
+      }
+      document.body.removeChild(temp);
+    }
+
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg.toUpperCase();
+      toast.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toast.classList.remove('show'), 2200);
+    }
+
+    /* ============================================================================
+       7. BOOT ON WINDOW LOAD
+    ============================================================================ */
+    window.onload = function () {
+      initThree();
+      buildHUD();
+      setupControls();
+      animate();
+    };
+  </script>
+</body>
+</html>
